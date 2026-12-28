@@ -90,6 +90,28 @@ def test_correlations_between_scale_scores(lib, plan):
     assert first["95% CI low"] <= first["r"] <= first["95% CI high"]
 
 
+def test_scatter_points_drops_missing_and_non_numeric():
+    x = pd.Series([1.0, np.nan, 3.0, "bad", 5.0])
+    y = pd.Series([2.0, 4.0, None, 8.0, 10.0])
+    pts = A.scatter_points(x, y)
+    assert list(pts.columns) == ["x", "y"]
+    assert pts["x"].tolist() == [1.0, 5.0]
+    assert pts["y"].tolist() == [2.0, 10.0]
+    assert A.scatter_points(pd.Series([np.nan]), pd.Series([1.0])).empty
+
+
+def test_strongest_correlation_pair_picks_largest_magnitude():
+    corr = pd.DataFrame({
+        "Variable 1": ["a", "a", "b"],
+        "Variable 2": ["b", "c", "c"],
+        "r": [0.45, -0.82, 0.60],
+    })
+    assert A.strongest_correlation_pair(corr, ["a", "b", "c"]) == ("a", "c")
+    assert A.strongest_correlation_pair(corr, ["a", "b"]) == ("a", "b")
+    assert A.strongest_correlation_pair(pd.DataFrame(), ["a", "b", "c"]) == ("a", "b")
+    assert A.strongest_correlation_pair(corr, ["a"]) is None
+
+
 def test_r_script_reproduces_the_scales(lib, plan):
     data = A.example_data(lib, plan, n=10)
     scales, _, _ = A.match_columns(lib, plan, list(data.columns))

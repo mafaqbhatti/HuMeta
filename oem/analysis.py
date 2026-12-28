@@ -202,6 +202,28 @@ def correlation_matrix(scores: pd.DataFrame, method: str = "pearson") -> pd.Data
     return scores.corr(method=method)
 
 
+def strongest_correlation_pair(corr_table: pd.DataFrame, available: list[str]) -> tuple[str, str] | None:
+    """Pair with the largest |r| among ``available`` variables, falling back to the first two."""
+    if len(available) < 2:
+        return None
+    if not corr_table.empty and {"Variable 1", "Variable 2", "r"} <= set(corr_table.columns):
+        valid = corr_table[
+            corr_table["Variable 1"].isin(available)
+            & corr_table["Variable 2"].isin(available)
+            & (corr_table["Variable 1"] != corr_table["Variable 2"])
+            & corr_table["r"].notna()
+        ]
+        if not valid.empty:
+            best = valid.loc[valid["r"].abs().idxmax()]
+            return str(best["Variable 1"]), str(best["Variable 2"])
+    return available[0], available[1]
+
+
+def scatter_points(x: pd.Series, y: pd.Series) -> pd.DataFrame:
+    """Numeric (x, y) pairs with rows missing either value removed."""
+    return pd.DataFrame({"x": _numeric(x), "y": _numeric(y)}).dropna().reset_index(drop=True)
+
+
 # ------------------------------------------------------------------ more tests
 def _col(frame: pd.DataFrame, *names: str):
     """First matching column, ignoring case, '-' and '_' (pingouin's names vary a little across versions)."""

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -255,6 +256,45 @@ def _relationships(df: pd.DataFrame, scores: pd.DataFrame, scales: list) -> tupl
             st.dataframe(corr_table.round(3), use_container_width=True, hide_index=True)
         else:
             st.caption("Correlations need at least two scale scores.")
+        if len(numeric) >= 2:
+            st.markdown("#### Scatter plot")
+            default_pair = A.strongest_correlation_pair(corr_table, numeric)
+            default_x = numeric.index(default_pair[0]) if default_pair else 0
+            c1, c2 = st.columns(2)
+            x_var = c1.selectbox("Horizontal axis (x)", numeric, index=default_x, key="m5_scatter_x")
+            y_options = [c for c in numeric if c != x_var]
+            default_y = y_options.index(default_pair[1]) if default_pair and default_pair[1] in y_options else 0
+            y_var = c2.selectbox("Vertical axis (y)", y_options, index=default_y, key="m5_scatter_y")
+            show_trend = st.checkbox("Show straight trend line", value=False, key="m5_scatter_trend")
+            points = A.scatter_points(_values(df, scores, x_var), _values(df, scores, y_var))
+            if points.empty:
+                st.caption("No rows have values for both variables.")
+            else:
+                x_enc = alt.X("x:Q", title=x_var, scale=alt.Scale(zero=False))
+                y_enc = alt.Y("y:Q", title=y_var, scale=alt.Scale(zero=False))
+                scatter = (
+                    alt.Chart(points)
+                    .mark_circle(size=60, opacity=0.7, color="#0072B2")
+                    .encode(
+                        x=x_enc,
+                        y=y_enc,
+                        tooltip=[alt.Tooltip("x:Q", title=x_var, format=".2f"),
+                                 alt.Tooltip("y:Q", title=y_var, format=".2f")],
+                    )
+                )
+                chart = scatter
+                if show_trend and len(points) >= 2 and points["x"].nunique() >= 2:
+                    trend = (
+                        alt.Chart(points)
+                        .transform_regression("x", "y")
+                        .mark_line(color="#D55E00", strokeWidth=2.5)
+                        .encode(x=x_enc, y=y_enc)
+                    )
+                    chart = scatter + trend
+                st.altair_chart(chart.properties(height=360), use_container_width=True)
+                omitted = len(df) - len(points)
+                note = f" ({omitted:,} row{'s' if omitted != 1 else ''} missing either value left out)" if omitted else ""
+                st.caption(f"Relationship between {x_var} and {y_var}: {len(points):,} point{'s' if len(points) != 1 else ''} shown{note}.")
 
     with t_groups:
         st.caption("Does a score differ between groups (for example, by condition, course section, or site)? Two groups: "
