@@ -346,7 +346,10 @@ def _relationships(df: pd.DataFrame, scores: pd.DataFrame, scales: list) -> tupl
             y = c2.selectbox("Second variable", [c for c in cats if c != x], key="m5_chi_y")
             if st.toggle("Run this test", key="m5_chi_run"):
                 res = A.association(_values(df, scores, x), _values(df, scores, y))
-                st.dataframe(res["observed"], use_container_width=True)
+                table, plot = st.columns([2, 3])
+                table.dataframe(res["observed"], width="stretch")
+                with plot:
+                    _association_chart(res["observed"], x, y)
                 _show(res, "tests")
                 if res["warning"]:
                     st.warning(res["warning"])
@@ -374,6 +377,33 @@ def _relationships(df: pd.DataFrame, scores: pd.DataFrame, scales: list) -> tupl
         else:
             st.caption("Logistic regression needs a column coded 0 and 1." if logistic else "Needs a numeric outcome.")
     return corr_table, corr_method, tests
+
+
+def _association_chart(observed: pd.DataFrame, x: str, y: str) -> None:
+    if observed.empty:
+        st.caption("No rows have values for both variables.")
+        return
+
+    mode = st.radio("Show bars as", ["Counts", "Percentages"], horizontal=True, key="m5_chi_mode")
+    categories = observed.columns.tolist()
+    palette = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000", "#F0E442"]
+    colors = alt.Scale(range=palette) if len(categories) <= len(palette) else alt.Scale(scheme="cividis")
+    if mode == "Counts":
+        height = alt.Y("count:Q", title="Count", axis=alt.Axis(tickMinStep=1))
+        caption = f"Bars show the number of observations in each {y} category within each {x} group."
+    else:
+        height = alt.Y("percentage:Q", title="Percentage (%)", scale=alt.Scale(domain=[0, 100]))
+        caption = f"Bars show the percentage in each {y} category within each {x} group (each row totals 100%)."
+    chart = alt.Chart(A.association_chart_data(observed)).mark_bar().encode(
+        x=alt.X("x:N", title=x, sort=observed.index.tolist()),
+        xOffset=alt.XOffset("y:N", sort=categories),
+        y=height,
+        color=alt.Color("y:N", title=y, sort=categories, scale=colors, legend=alt.Legend(orient="bottom")),
+        tooltip=[alt.Tooltip("x:N", title=x), alt.Tooltip("y:N", title=y),
+                 alt.Tooltip("count:Q", title="Count"), alt.Tooltip("percentage:Q", title="Row %", format=".1f")],
+    )
+    st.altair_chart(chart.properties(height=320), width="stretch")
+    st.caption(caption)
 
 
 def _values(df: pd.DataFrame, scores: pd.DataFrame, name: str) -> pd.Series:

@@ -187,6 +187,25 @@ def test_chi_square_matches_scipy(frame):
     assert 0 <= row["Cramer's V"] <= 1
 
 
+def test_association_chart_data_preserves_table_order_and_row_percentages():
+    observed = pd.DataFrame([[3, 1], [0, 2]], index=["B", "A"], columns=["Yes", "No"])
+    original = observed.copy()
+    data = A.association_chart_data(observed)
+    assert list(data.itertuples(index=False, name=None)) == [
+        ("B", "Yes", 3, 75.0), ("B", "No", 1, 25.0),
+        ("A", "Yes", 0, 0.0), ("A", "No", 2, 100.0),
+    ]
+    pd.testing.assert_frame_equal(observed, original)
+
+
+def test_association_chart_data_handles_empty_table_and_zero_total():
+    empty = A.association_chart_data(pd.DataFrame())
+    assert empty.empty and list(empty.columns) == ["x", "y", "count", "percentage"]
+    observed = pd.DataFrame([[0, 0]], index=["A"], columns=["Yes", "No"])
+    data = A.association_chart_data(observed)
+    assert data["percentage"].tolist() == [0.0, 0.0]
+
+
 def test_linear_regression_matches_least_squares(frame):
     pytest.importorskip("pingouin")
     res = A.regression(frame, "y", ["x1", "x2", "group"])

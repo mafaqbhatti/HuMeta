@@ -336,6 +336,17 @@ def association(x: pd.Series, y: pd.Series) -> dict:
     return out
 
 
+def association_chart_data(observed: pd.DataFrame) -> pd.DataFrame:
+    """Return one bar per cell in table order, with percentages within each row."""
+    bars = []
+    for x, row in observed.iterrows():
+        total = row.sum()
+        for y, count in row.items():
+            percentage = 100 * count / total if total else 0.0
+            bars.append((x, y, count, percentage))
+    return pd.DataFrame(bars, columns=["x", "y", "count", "percentage"])
+
+
 def regression(frame: pd.DataFrame, outcome: str, predictors: list[str], logistic: bool = False) -> dict:
     """Linear (or logistic, for a 0/1 outcome) regression. Non-numeric predictors become indicator
     variables (first category is the reference). Complete cases only."""
